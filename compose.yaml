@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: inbox
+      POSTGRES_USER: inbox
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Passwort setzen}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - inbox_data:/var/lib/postgresql/data
+
+volumes:
+  inbox_data:

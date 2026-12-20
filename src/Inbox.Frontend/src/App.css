@@ -1,0 +1,39 @@
+header{background:#152744;color:white}
+main,header div{width:min(1160px,93%);margin:auto}
+header div,nav,.row,h2{display:flex;align-items:center;gap:12px}
+header div{height:72px;font-size:21px;font-weight:700;letter-spacing:-.5px}
+i{background:#426be8;border-radius:10px;width:36px;text-align:center;font-style:normal;line-height:36px}
+small{margin-left:auto;font-size:13px;border-radius:20px;padding:3px 11px;background:#edf2fa;color:#435778;letter-spacing:0}
+header small{background:#2a405e;color:#e3ebfd;font-weight:500}
+.split{display:grid;grid-template-columns:32% 1fr;gap:22px;margin-bottom:32px}
+aside,article{background:white;border:1px solid #dee4ee;border-radius:16px;box-shadow:0 4px 14px #25395706;min-width:0}
+aside{padding:24px 18px}
+aside h2{margin:0 4px 18px}
+input,li button{width:100%}
+input{background:#f8fafd}
+ul{list-style:none;padding:0;margin:20px 0 0}
+li button{display:grid;gap:5px;text-align:left;padding:17px;margin-top:8px;border-color:transparent;overflow-wrap:anywhere}
+li span,nav span{color:#546580;font-weight:400;font-size:14px}
+li button[aria-pressed=true]{background:#edf3ff;border-color:#c3d4ff;box-shadow:inset 4px 0 #315bd7;color:#234abd}
+article{padding:26px 32px}
+nav span{margin-left:auto}
+nav button{padding:4px 10px;font-size:17px}
+.letter{font-size:22px;padding:28px 0 42px;border-bottom:1px solid #e1e6ef;margin:0 0 25px;white-space:pre-wrap}
+fieldset{padding:0;border:none;margin:0;min-width:0}
+.row{justify-content:space-between;margin-top:12px;flex-wrap:wrap}
+.status{color:#116953;background:#e6f7f0;border-radius:8px;padding:8px 12px;font-size:14px}
+.suggestion{background:#f0f3ff;color:#2846a2;border:1px solid #d7dffd;padding:20px;border-radius:12px;margin:24px 0}
+.suggestion p{color:#192941;margin:8px 0 14px}
+.suggestion button{color:#254ac0;border-color:#c1cef7}
+label{font-size:14px;font-weight:600}
+select{flex:1;min-width:0;max-width:100%}
+.primary{color:white;background:#2c55ca;border-color:#2c55ca}
+@media(max-width:800px){
+.split{grid-template-columns:1fr;gap:14px}
+article,aside{padding:18px}
+ul{max-height:180px;overflow:auto;margin-top:8px}
+nav{gap:6px;flex-wrap:wrap}
+select{flex-basis:100%}
+h1{font-size:26px;margin:16px 0}
+.letter{font-size:19px;padding:20px 0}
+}
