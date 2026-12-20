@@ -1,0 +1,52 @@
+name: Briefwerk CI
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: inbox
+          POSTGRES_PASSWORD: ${{ github.run_id }}-test
+          POSTGRES_DB: briefwerk_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U inbox -d briefwerk_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ConnectionStrings__InboxDatabase: Host=127.0.0.1;Port=5432;Database=briefwerk_test;Username=inbox;Password=${{ github.run_id }}-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - name: Build and test .NET
+        run: |
+          dotnet tool restore
+          dotnet build src/Inbox.Api
+          dotnet build src/Inbox.Cli
+          dotnet test tests/Inbox.Core.Tests
+      - name: Check React
+        working-directory: src/Inbox.Frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+      - name: Test HTTP endpoints against PostgreSQL
+        run: |
+          dotnet ef database update --project src/Inbox.Api --no-build
+          dotnet run --no-launch-profile --no-build --project src/Inbox.Api --urls http://127.0.0.1:5138 &
+          api_pid=$!
+          trap 'kill "$api_pid" || true' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5138/messages/count
+          node --test tests/api.test.mjs

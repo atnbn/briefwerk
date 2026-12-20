@@ -19,7 +19,14 @@ public class MessageService
     {
         return await _dbContext
             .Messages.OrderBy(message => message.Id)
-            .Select(message => new InboxMessage(message.Id, message.Text))
+            .Select(message => new InboxMessage(
+                message.Id,
+                message.Text,
+                _dbContext.Assignments
+                    .Where(a => a.MessageId == message.Id)
+                    .Select(a => a.CaseNumber)
+                    .FirstOrDefault()
+            ))
             .ToListAsync(cancellationToken);
     }
 
@@ -30,7 +37,14 @@ public class MessageService
     {
         return await _dbContext
             .Messages.Where(message => message.Id == id)
-            .Select(message => new InboxMessage(message.Id, message.Text))
+            .Select(message => new InboxMessage(
+                message.Id,
+                message.Text,
+                _dbContext.Assignments
+                    .Where(a => a.MessageId == message.Id)
+                    .Select(a => a.CaseNumber)
+                    .FirstOrDefault()
+            ))
             .FirstOrDefaultAsync(cancellationToken);
     }
 

@@ -37,3 +37,14 @@ select{flex-basis:100%}
 h1{font-size:26px;margin:16px 0}
 .letter{font-size:19px;padding:20px 0}
 }
+.filters{display:flex;gap:4px;padding:4px;background:#eef2f8;border-radius:10px;margin-top:12px;flex-wrap:wrap}
+.filters button{flex:1;background:transparent;border:none;padding:7px 4px;color:#475975;font-size:13px}
+.filters button[aria-pressed=true]{background:white;box-shadow:0 1px 5px #132a5220;color:#214bbc}
+.badge{justify-self:start;border-radius:6px;padding:2px 7px;background:#fff0d6;color:#80510b;font-size:12px;font-weight:600}
+.assigned{background:#dbf4eb;color:#12654d}
+aside{min-width:0}
+aside ul{overflow:auto;max-height:clamp(340px,56vh,720px);margin-top:10px}
+li button{padding:12px;gap:6px}
+article [role=status]{margin:0 0 15px}
+article [role=status]:empty{display:none}
+@media(max-width:800px){aside ul{max-height:175px}}

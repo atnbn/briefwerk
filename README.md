@@ -8,7 +8,7 @@ Eine Nachricht enthält das Aktenzeichen **DEMO-1042**. Briefwerk sucht den pass
 
 | Text mit Aktenzeichen | Manuelle Auswahl |
 | --- | --- |
-| ![Bestehende Zuordnung und abweichender Vorschlag](docs/vorschlag.jpg) | ![Offene Nachricht ohne Aktenzeichen](docs/manuell.jpg) |
+| ![Offene Nachricht mit Zuordnungsvorschlag](docs/vorschlag.jpg) | ![Offene Nachricht ohne Aktenzeichen](docs/manuell.jpg) |
 
 Die Screenshots zeigen die schmale Ansicht mit Beispieldaten. Auf breiten Bildschirmen stehen Liste und Details nebeneinander.
 
@@ -29,7 +29,7 @@ dotnet ef database update --project src/Inbox.Api
 dotnet run --project src/Inbox.Api --launch-profile http
 ```
 
-Die Migrationen legen zwei Nachrichten und zwei Vorgänge an. Die API ist unter [localhost:5123/messages](http://localhost:5123/messages) erreichbar.
+Die Migrationen legen 18 Nachrichten, 18 Vorgänge und sieben Beispielzuordnungen an. Die API ist unter [localhost:5123/messages](http://localhost:5123/messages) erreichbar.
 
 ### 2. Oberfläche in einem zweiten Terminal
 
@@ -47,13 +47,16 @@ Den von Vite ausgegebenen Link öffnen. Vite leitet Anfragen unter `/api` an Por
 2. Manuell auf DEMO-2057 ändern. Neu laden und die gespeicherte Zuordnung mit dem weiterhin sichtbaren Vorschlag vergleichen.
 3. Die Zuordnung entfernen. Nachricht und Vorgang bleiben erhalten.
 4. Nachricht 2 hat kein Aktenzeichen. Den Rückruf manuell zuordnen.
+5. Zwischen **Alle**, **Offen** und **Zugeordnet** wechseln. Die Suche berücksichtigt den Nachrichtentext und das gespeicherte Aktenzeichen. Nach erfolgreichem Speichern aktualisiert sich der Filter sofort.
 
 ## Aufbau und Entscheidungen
 
-- **InboxPage** hält die ausgewählte ID. Die Detailansicht erhält beim Wechsel einen neuen React-Key. Der Hook `useAssignment` bricht ausstehende Leseanfragen beim Verlassen ab.
+- **InboxPage** hält die ausgewählte ID. Die Detailansicht erhält beim Wechsel einen neuen React-Key. Der Hook `useSuggestion` bricht ausstehende Vorschlagsanfragen beim Wechsel ab. Die manuelle Auswahl bleibt auch bei einem Fehler im Vorschlagsdienst verfügbar.
 - **CaseMatcher** extrahiert das erste Aktenzeichen im Format DEMO-1234 per Regex. Die API sucht den zugehörigen Vorgang in PostgreSQL. Die Erkennung ist regelbasiert.
 - **AssignmentService** ändert das Aktenzeichen mit einem einzelnen UPDATE. So entsteht beim Wechsel keine Lücke zwischen Löschen und Neuanlegen.
 - **Grenzen** Die Demo lädt die vollständigen Nachrichten- und Vorgangslisten. Bei größeren Beständen wären serverseitige Suche und Paginierung sinnvoll. Benutzerverwaltung und Versionsprüfung für parallele Änderungen fehlen. Nur mit lokalen Beispieldaten verwenden.
+
+Die Liste enthält pro Nachricht das aktuell gespeicherte Aktenzeichen als `caseNumber` oder `null`. EF Core ermittelt es in derselben SQL-Abfrage. Die Oberfläche lädt die Vorgangsliste einmal beim Öffnen des Posteingangs. Änderungen aus anderen Sitzungen erscheinen nach einem Neuladen.
 
 ## API
 
@@ -77,5 +80,19 @@ cd src/Inbox.Frontend
 npm run lint
 npm run build
 ```
+
+### API-Integrationstests
+
+Der Workflow [Briefwerk CI](.github/workflows/ci.yml) baut die .NET-Projekte und das Frontend, führt ESLint und die Unit-Tests aus und prüft die HTTP-Endpunkte mit einer frischen PostgreSQL-17-Datenbank. Er startet bei Push und Pull Request.
+
+Für einen lokalen Testlauf eine eigene leere Datenbank verwenden. In einem separaten PowerShell-Fenster nach dem Setzen der obigen Verbindungsvariablen den Datenbanknamen wechseln. Die Tests erwarten den unveränderten Demobestand und ändern vorübergehend die Zuordnung von Nachricht 2.
+
+```powershell
+$env:ConnectionStrings__InboxDatabase = "Host=localhost;Port=5433;Database=briefwerk_test;Username=inbox;Password=$env:POSTGRES_PASSWORD"
+dotnet ef database update --project src/Inbox.Api
+dotnet run --no-launch-profile --project src/Inbox.Api --urls http://127.0.0.1:5138
+```
+
+Im zweiten Terminal vom Projektverzeichnis aus `node --test tests/api.test.mjs` ausführen. Die Tests prüfen unter anderem ungültige Eingaben, Konflikte, den Erhalt der bisherigen Zuordnung bei Fehlern und wiederholtes Entfernen.
 
 Das Projekt entstand als Lernprojekt mit KI-Unterstützung bei Implementierung, Prüfung und Dokumentation.

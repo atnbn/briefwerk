@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 
 const proxy = {
   "/api": {
-    target: "http://localhost:5123",
+    target: process.env.API_TARGET ?? "http://localhost:5123",
     rewrite: (path: string) => path.slice(4),
   },
 };

@@ -15,6 +15,7 @@ public class InboxDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.AddExamples();
         modelBuilder.Entity<CaseEntity>().HasKey(caseFile => caseFile.Number);
         modelBuilder
             .Entity<MessageEntity>()
