@@ -38,8 +38,6 @@ public class MessagesController : ControllerBase
     {
         var message = await _messageService.GetMessageAsync(id, cancellationToken);
 
-        // Suche hier die Nachricht mit der passenden Id.
-
         if (message is null)
         {
             return NotFound();
