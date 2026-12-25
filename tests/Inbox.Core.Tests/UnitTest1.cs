@@ -8,15 +8,11 @@ public class CaseMatcherTests
     [Fact]
     public void FindCase_ReturnsMatchingCase()
     {
-        // Arrange · Testdaten vorbereiten
         var caseFiles = new List<CaseFile> { new CaseFile("DEMO-1042", "Zahlungsanfrage") };
 
-        // Act · Die Methode aufrufen
         var result = CaseMatcher.FindCase("Mein Aktenzeichen ist DEMO-1042.", caseFiles);
 
-        // Assert · Hier kommt deine Prüfung hin.
-        // Erster wert ist die erwartete Nummer
-        // Zweiter wert ist die tatsachlich gefundene Nummer
+
         Assert.Equal("DEMO-1042", result?.Number);
     }
 
