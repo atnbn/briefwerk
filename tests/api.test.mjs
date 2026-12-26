@@ -6,17 +6,29 @@ const assignment = "/messages/2/assignment";
 const first = "DEMO-1042";
 const second = "DEMO-2057";
 
-async function request(path, status = 200, method = "GET", caseNumber) {
-  const response = await fetch(base + path, {
+async function send(path, method = "GET", caseNumber) {
+  return fetch(base + path, {
     method,
     signal: AbortSignal.timeout(10000),
     headers: caseNumber === undefined ? {} : { "Content-Type": "application/json" },
     body: caseNumber === undefined ? undefined : JSON.stringify({ caseNumber }),
   });
+}
+
+// Prüft den Status und liefert den JSON-Körper. Jeder Fehler muss ProblemDetails sein.
+async function request(path, status = 200, method = "GET", caseNumber) {
+  const response = await send(path, method, caseNumber);
   const body = await response.text();
   assert.equal(response.status, status, method + " " + path + " " + body);
-  if (status === 204) assert.equal(body, "");
-  if (status === 200) return JSON.parse(body);
+  if (status === 204) return assert.equal(body, "");
+  if (status >= 400) {
+    assert.match(response.headers.get("content-type"), /application\/problem\+json/, method + " " + path);
+    const problem = JSON.parse(body);
+    assert.equal(problem.status, status);
+    assert.ok(problem.title, method + " " + path + " ohne title");
+    return problem;
+  }
+  return JSON.parse(body);
 }
 
 test("Seed data and assignment status agree", async () => {
@@ -30,9 +42,9 @@ test("Seed data and assignment status agree", async () => {
 });
 
 test("Suggestions distinguish missing messages, unknown references and matches", async () => {
-  assert.equal((await request("/messages/1/suggestion")).suggestCase.number, first);
+  assert.equal((await request("/messages/1/suggestion")).suggestedCase.number, first);
   for (const id of [2, 17]) {
-    assert.deepEqual(await request("/messages/" + id + "/suggestion"), { messageId: id, suggestCase: null });
+    assert.deepEqual(await request("/messages/" + id + "/suggestion"), { messageId: id, suggestedCase: null });
   }
   await request("/messages/9999/suggestion", 404);
   assert.equal((await request("/cases/match?messageText=Bezug%20DEMO-1042")).number, first);
@@ -52,10 +64,22 @@ test("Invalid requests never create an assignment", async () => {
   await request(assignment, 404);
 });
 
+test("Errors explain what is missing", async () => {
+  assert.equal((await request("/messages/9999", 404)).title, "Nachricht nicht gefunden");
+  assert.equal((await request("/cases/DEMO-9999", 404)).title, "Vorgang nicht gefunden");
+  assert.equal((await request(assignment, 404)).title, "Zuordnung nicht gefunden");
+  assert.equal((await request(assignment, 404, "POST", "DEMO-9999")).title, "Vorgang nicht gefunden");
+  assert.equal((await request(assignment, 400, "PATCH", " ")).title, "Aktenzeichen fehlt");
+  await request("/gibt-es-nicht", 404);
+});
+
 test("Assignment lifecycle, conflict, failed update and idempotent deletion", async t => {
   await request(assignment, 404);
-  const created = await request(assignment, 200, "POST", first);
+  const response = await send(assignment, "POST", first);
   t.after(() => request(assignment, 204, "DELETE"));
+  assert.equal(response.status, 201);
+  assert.match(response.headers.get("location"), /\/messages\/2\/assignment$/i);
+  const created = await response.json();
   assert.deepEqual(created, { messageId: 2, caseNumber: first });
   await request(assignment, 409, "POST", second);
   await request(assignment, 404, "PATCH", "DEMO-9999");

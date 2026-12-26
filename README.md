@@ -63,13 +63,25 @@ Die Liste enthält pro Nachricht das aktuell gespeicherte Aktenzeichen als `case
 | Anfrage | Ergebnis |
 | --- | --- |
 | GET /messages oder /cases | Liste |
-| GET /messages/{id}/suggestion | 200 mit suggestCase oder suggestCase gleich null, 404 bei fehlender Nachricht |
+| GET /messages/{id}/suggestion | 200 mit suggestedCase oder suggestedCase gleich null, 404 bei fehlender Nachricht |
 | GET /messages/{id}/assignment | 200 mit Zuordnung oder 404 |
-| POST /messages/{id}/assignment | 200 bei Erfolg, 409 bei Doppelzuordnung |
+| POST /messages/{id}/assignment | 201 mit Location-Header bei Erfolg, 409 bei Doppelzuordnung |
 | PATCH /messages/{id}/assignment | 204 bei Erfolg, 404 bei fehlender Zuordnung |
 | DELETE /messages/{id}/assignment | 204 auch bei bereits entfernter Zuordnung, 404 bei fehlender Nachricht |
 
 POST und PATCH erwarten JSON wie `{"caseNumber":"DEMO-1042"}`. Leere Aktenzeichen ergeben 400, unbekannte Vorgänge 404.
+
+Alle Fehler kommen einheitlich als [ProblemDetails](https://www.rfc-editor.org/rfc/rfc9457) mit `Content-Type: application/problem+json`. Der `title` nennt, was fehlt, etwa „Nachricht nicht gefunden“ oder „Vorgang nicht gefunden“. Das hilft, wenn eine Anfrage aus mehreren Gründen 404 ergeben kann. Die Oberfläche zeigt `detail` als Fehlermeldung an. Unbehandelte Ausnahmen liefern 500 ohne interne Details.
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+  "title": "Vorgang nicht gefunden",
+  "status": 404,
+  "detail": "Es gibt keinen Vorgang mit dem Aktenzeichen DEMO-9999.",
+  "traceId": "00-…"
+}
+```
 
 ## Prüfungen
 

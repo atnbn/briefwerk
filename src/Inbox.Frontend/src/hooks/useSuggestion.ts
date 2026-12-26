@@ -10,7 +10,7 @@ export function useSuggestion(id: number) {
     const controller = new AbortController();
     const { signal } = controller;
     getMessageSuggestion(id, signal)
-      .then(data => { if (!signal.aborted) setSuggestion(data.suggestCase); })
+      .then(data => { if (!signal.aborted) setSuggestion(data.suggestedCase); })
       .catch(() => { if (!signal.aborted) setError(true); });
     return () => controller.abort();
   }, [id]);
