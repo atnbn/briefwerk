@@ -31,4 +31,18 @@ public class CaseService
             .Select(caseFile => new CaseFile(caseFile.Number, caseFile.Title))
             .FirstOrDefaultAsync(cancellationToken);
     }
+
+    /// <summary>
+    /// Sucht das erste Aktenzeichen im Text und liefert den passenden Vorgang,
+    /// oder null, wenn der Text kein bekanntes Aktenzeichen enthält.
+    /// </summary>
+    public async Task<CaseFile?> MatchCaseAsync(
+        string messageText,
+        CancellationToken cancellationToken
+    )
+    {
+        var caseNumber = CaseMatcher.ExtractCaseNumber(messageText);
+
+        return caseNumber is null ? null : await GetCaseAsync(caseNumber, cancellationToken);
+    }
 }

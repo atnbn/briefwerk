@@ -5,9 +5,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Inbox.Api.Controllers;
 
-[ApiController]
 [Route("[controller]")]
-public class MessagesController : ControllerBase
+public class MessagesController : ApiControllerBase
 {
     private readonly MessageService _messageService;
     private readonly CaseService _caseService;
@@ -38,19 +37,13 @@ public class MessagesController : ControllerBase
     {
         var message = await _messageService.GetMessageAsync(id, cancellationToken);
 
-        if (message is null)
-        {
-            return NotFound();
-        }
-
-        return Ok(message);
+        return message is null ? MessageNotFound(id) : Ok(message);
     }
 
     [HttpGet("count")]
     public async Task<ActionResult<int>> GetMessageCount(CancellationToken cancellationToken)
     {
-        var messageCount = await _messageService.GetMessageCountAsync(cancellationToken);
-        return Ok(messageCount);
+        return Ok(await _messageService.GetMessageCountAsync(cancellationToken));
     }
 
     [HttpGet("{id:int}/suggestion")]
@@ -59,60 +52,16 @@ public class MessagesController : ControllerBase
         CancellationToken cancellationToken
     )
     {
-        var msg = await _messageService.GetMessageAsync(id, cancellationToken);
+        var message = await _messageService.GetMessageAsync(id, cancellationToken);
 
-        if (msg is null)
+        if (message is null)
         {
-            return NotFound();
-        }
-        var caseNumber = CaseMatcher.ExtractCaseNumber(msg.Text);
-
-        if (caseNumber is null)
-        {
-            return Ok(new SuggestionResponse(msg.Id, null));
+            return MessageNotFound(id);
         }
 
-        var caseFile = await _caseService.GetCaseAsync(caseNumber, cancellationToken);
+        var caseFile = await _caseService.MatchCaseAsync(message.Text, cancellationToken);
 
-        return Ok(new SuggestionResponse(msg.Id, caseFile));
-    }
-
-    [HttpPost("{id:int}/assignment")]
-    public async Task<ActionResult> AssignCase(
-        int id,
-        [FromBody] AssignCaseRequest request,
-        CancellationToken cancellationToken
-    )
-    {
-        if (string.IsNullOrWhiteSpace(request.CaseNumber))
-        {
-            return BadRequest("Bitte ein Aktenzeichen angeben.");
-        }
-
-        var msg = await _messageService.GetMessageAsync(id, cancellationToken);
-
-        if (msg is null)
-        {
-            return NotFound();
-        }
-
-        var currentCase = await _caseService.GetCaseAsync(request.CaseNumber, cancellationToken);
-
-        if (currentCase is null)
-        {
-            return NotFound();
-        }
-        var assignment = new MessageAssignment(msg.Id, currentCase.Number);
-        var wasAdded = await _assignmentService.TryAddAssignmentAsync(
-            assignment,
-            cancellationToken
-        );
-
-        if (!wasAdded)
-        {
-            return Conflict("Die Nachricht ist bereits einem Vorgang zugeordnet.");
-        }
-        return Ok(assignment);
+        return Ok(new SuggestionResponse(message.Id, caseFile));
     }
 
     [HttpGet("{id:int}/assignment")]
@@ -123,57 +72,89 @@ public class MessagesController : ControllerBase
     {
         var assignment = await _assignmentService.GetAssignmentAsync(id, cancellationToken);
 
-        if (assignment is null)
-        {
-            return NotFound();
-        }
-        return Ok(assignment);
+        return assignment is null ? AssignmentNotFound(id) : Ok(assignment);
     }
 
-    [HttpDelete("{id:int}/assignment")]
-    public async Task<ActionResult> DeleteAssignment(int id, CancellationToken cancellationToken)
-    {
-        var message = await _messageService.GetMessageAsync(id, cancellationToken);
-
-        if (message is null)
-        {
-            return NotFound();
-        }
-
-        await _assignmentService.DeleteAssignmentAsync(id, cancellationToken);
-        return NoContent();
-    }
-
-    [HttpPatch("{messageId:int}/assignment")]
-    public async Task<ActionResult> UpdateAssignment(
-        int messageId,
+    [HttpPost("{id:int}/assignment")]
+    public async Task<ActionResult<MessageAssignment>> AssignCase(
+        int id,
         [FromBody] AssignCaseRequest request,
         CancellationToken cancellationToken
     )
     {
         if (string.IsNullOrWhiteSpace(request.CaseNumber))
         {
-            return BadRequest("Bitte ein Aktenzeichen angeben.");
+            return MissingCaseNumber();
         }
-        var msg = await _messageService.GetMessageAsync(messageId, cancellationToken);
 
-        if (msg is null)
+        if (await _messageService.GetMessageAsync(id, cancellationToken) is null)
         {
-            return NotFound();
+            return MessageNotFound(id);
         }
 
         var caseFile = await _caseService.GetCaseAsync(request.CaseNumber, cancellationToken);
 
         if (caseFile is null)
         {
-            return NotFound();
+            return CaseNotFound(request.CaseNumber);
+        }
+
+        var assignment = new MessageAssignment(id, caseFile.Number);
+
+        if (!await _assignmentService.TryAddAssignmentAsync(assignment, cancellationToken))
+        {
+            return Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Bereits zugeordnet",
+                detail: $"Nachricht {id} ist bereits einem Vorgang zugeordnet."
+            );
+        }
+
+        // 201 Created mit Location-Header auf GET /messages/{id}/assignment
+        return CreatedAtAction(nameof(GetAssignment), new { id }, assignment);
+    }
+
+    [HttpPatch("{id:int}/assignment")]
+    public async Task<ActionResult> UpdateAssignment(
+        int id,
+        [FromBody] AssignCaseRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        if (string.IsNullOrWhiteSpace(request.CaseNumber))
+        {
+            return MissingCaseNumber();
+        }
+
+        if (await _messageService.GetMessageAsync(id, cancellationToken) is null)
+        {
+            return MessageNotFound(id);
+        }
+
+        if (await _caseService.GetCaseAsync(request.CaseNumber, cancellationToken) is null)
+        {
+            return CaseNotFound(request.CaseNumber);
         }
 
         var wasUpdated = await _assignmentService.UpdateAssignmentAsync(
-            messageId,
+            id,
             request.CaseNumber,
             cancellationToken
         );
-        return wasUpdated ? NoContent() : NotFound();
+
+        return wasUpdated ? NoContent() : AssignmentNotFound(id);
+    }
+
+    [HttpDelete("{id:int}/assignment")]
+    public async Task<ActionResult> DeleteAssignment(int id, CancellationToken cancellationToken)
+    {
+        if (await _messageService.GetMessageAsync(id, cancellationToken) is null)
+        {
+            return MessageNotFound(id);
+        }
+
+        await _assignmentService.DeleteAssignmentAsync(id, cancellationToken);
+
+        return NoContent();
     }
 }

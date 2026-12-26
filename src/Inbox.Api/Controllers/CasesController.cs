@@ -4,9 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Inbox.Api.Controllers;
 
-[ApiController]
 [Route("[controller]")]
-public class CasesController : ControllerBase
+public class CasesController : ApiControllerBase
 {
     private readonly CaseService _caseService;
 
@@ -29,12 +28,7 @@ public class CasesController : ControllerBase
     {
         var caseFile = await _caseService.GetCaseAsync(number, cancellationToken);
 
-        if (caseFile is null)
-        {
-            return NotFound();
-        }
-
-        return Ok(caseFile);
+        return caseFile is null ? CaseNotFound(number) : Ok(caseFile);
     }
 
     [HttpGet("match")]
@@ -42,23 +36,27 @@ public class CasesController : ControllerBase
         [FromQuery] string messageText,
         CancellationToken cancellationToken
     )
-    { // Beendet die Anfrage frühzeitig, wenn der Nachrichtentext leer ist.
+    {
         if (string.IsNullOrWhiteSpace(messageText))
         {
-            return BadRequest("Bitte einen Nachrichtentext angeben.");
-        }
-        var result = CaseMatcher.ExtractCaseNumber(messageText);
-
-        if (result is null)
-        {
-            return NotFound();
+            return Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "Nachrichtentext fehlt",
+                detail: "Bitte einen Nachrichtentext angeben."
+            );
         }
 
-        var caseFiles = await _caseService.GetCaseAsync(result, cancellationToken);
-        if (caseFiles is null)
+        var caseFile = await _caseService.MatchCaseAsync(messageText, cancellationToken);
+
+        if (caseFile is null)
         {
-            return NotFound();
+            return Problem(
+                statusCode: StatusCodes.Status404NotFound,
+                title: "Kein Vorgang erkannt",
+                detail: "Der Text enthält kein Aktenzeichen eines bekannten Vorgangs."
+            );
         }
-        return Ok(caseFiles);
+
+        return Ok(caseFile);
     }
 }

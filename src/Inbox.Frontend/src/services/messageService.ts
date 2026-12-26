@@ -1,11 +1,20 @@
 import type { Message } from "../types/Message";
 import type { CaseFile } from "../types/CaseFile";
 import type { SuggestionResponse } from "../types/SuggestionResponse";
+import type { ProblemDetails } from "../types/ProblemDetails";
+
+// Liest die Fehlermeldung aus der ProblemDetails-Antwort der API.
+async function errorMessage(res: Response) {
+  const fallback = "Anfrage fehlgeschlagen (HTTP " + res.status + ").";
+  if (!res.headers.get("Content-Type")?.includes("application/problem+json")) return fallback;
+  const problem: ProblemDetails = await res.json().catch(() => ({}));
+  const text = problem.detail ?? problem.title ?? fallback;
+  return res.status === 409 ? text + " Bitte Daten neu laden." : text;
+}
 
 async function request(path: string, options: RequestInit) {
   const res = await fetch('/api' + path, options);
-  if (res.status === 409) throw new Error("Bereits zugeordnet. Bitte Daten neu laden.");
-  if (!res.ok) throw new Error("Anfrage fehlgeschlagen (HTTP " + res.status + ").");
+  if (!res.ok) throw new Error(await errorMessage(res));
   return res.status === 204 ? null : res.json();
 }
 
