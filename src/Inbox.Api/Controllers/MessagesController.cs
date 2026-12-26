@@ -153,7 +153,7 @@ public class MessagesController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(request.CaseNumber))
         {
-            return BadRequest();
+            return BadRequest("Bitte ein Aktenzeichen angeben.");
         }
         var msg = await _messageService.GetMessageAsync(messageId, cancellationToken);
 

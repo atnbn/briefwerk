@@ -1,7 +1,6 @@
 using Inbox.Api.Data;
 using Inbox.Api.Data.Entities;
 using Inbox.Core;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
