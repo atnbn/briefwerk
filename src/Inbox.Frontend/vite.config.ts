@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
 const proxy = {
@@ -7,4 +7,9 @@ const proxy = {
     rewrite: (path: string) => path.slice(4),
   },
 };
-export default defineConfig({ plugins: [react()], server: { proxy }, preview: { proxy } });
+export default defineConfig({
+  plugins: [react()],
+  server: { proxy },
+  preview: { proxy },
+  test: { environment: "jsdom", setupFiles: ["./src/test/setup.ts"] },
+});
