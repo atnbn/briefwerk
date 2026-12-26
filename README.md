@@ -87,24 +87,25 @@ Alle Fehler kommen einheitlich als [ProblemDetails](https://www.rfc-editor.org/r
 
 ```powershell
 dotnet test tests/Inbox.Core.Tests
-dotnet build src/Inbox.Api
+dotnet test tests/Inbox.Api.IntegrationTests
 cd src/Inbox.Frontend
 npm run lint
+npm test
 npm run build
 ```
 
-### API-Integrationstests
+Für die Integrationstests muss Docker laufen. Eine Datenbank oder ein Passwort muss nicht eingerichtet werden.
 
-Der Workflow [Briefwerk CI](.github/workflows/ci.yml) baut die .NET-Projekte und das Frontend, führt ESLint und die Unit-Tests aus und prüft die HTTP-Endpunkte mit einer frischen PostgreSQL-17-Datenbank. Er startet bei Push und Pull Request.
+### Teststrategie
 
-Für einen lokalen Testlauf eine eigene leere Datenbank verwenden. In einem separaten PowerShell-Fenster nach dem Setzen der obigen Verbindungsvariablen den Datenbanknamen wechseln. Die Tests erwarten den unveränderten Demobestand und ändern vorübergehend die Zuordnung von Nachricht 2.
+| Ebene | Projekt | Was geprüft wird |
+| --- | --- | --- |
+| Unit | `tests/Inbox.Core.Tests` (xUnit) | Erkennung von Aktenzeichen im Text, auch Grenzfälle wie zu kurz, zu lang oder Kleinschreibung |
+| Integration | `tests/Inbox.Api.IntegrationTests` (xUnit, `WebApplicationFactory`, Testcontainers) | Alle HTTP-Endpunkte mit echter API und echtem PostgreSQL 17: Statuscodes, ProblemDetails, Konflikte, Erhalt der Zuordnung bei Fehlern, wiederholtes Entfernen |
+| Komponente | `src/Inbox.Frontend` (Vitest, React Testing Library) | Filter, Suche, Übernahme eines Vorschlags und Fehleranzeige aus Sicht des Nutzers, mit gemocktem API-Service |
 
-```powershell
-$env:ConnectionStrings__InboxDatabase = "Host=localhost;Port=5433;Database=briefwerk_test;Username=inbox;Password=$env:POSTGRES_PASSWORD"
-dotnet ef database update --project src/Inbox.Api
-dotnet run --no-launch-profile --project src/Inbox.Api --urls http://127.0.0.1:5138
-```
+Die Integrationstests starten pro Testlauf einen frischen PostgreSQL-Container und wenden die Migrationen an. Fehlt für eine Modelländerung die Migration, schlägt das bereits hier fehl. Alle API-Tests teilen sich die Datenbank und laufen nacheinander. Tests, die Daten ändern, stellen den Demobestand am Ende wieder her.
 
-Im zweiten Terminal vom Projektverzeichnis aus `node --test tests/api.test.mjs` ausführen. Die Tests prüfen unter anderem ungültige Eingaben, Konflikte, den Erhalt der bisherigen Zuordnung bei Fehlern und wiederholtes Entfernen.
+Der Workflow [Briefwerk CI](.github/workflows/ci.yml) führt alle drei Ebenen bei jedem Push und Pull Request aus, Backend und Frontend als parallele Jobs.
 
 Das Projekt entstand als Lernprojekt mit KI-Unterstützung bei Implementierung, Prüfung und Dokumentation.
